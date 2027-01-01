@@ -1,0 +1,96 @@
+import groovy.json.JsonSlurper
+
+plugins {
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
+	id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+	id 'maven-publish'
+}
+
+// Every Minecraft version is built on its own: ./gradlew build -Pmc=1.20.1
+def mcVer = project.property('mc').toString()
+def table = new JsonSlurper().parse(file('versions.json'))
+def target = table[mcVer]
+if (target == null) {
+	throw new GradleException("Unsupported Minecraft version '${mcVer}'. Supported: ${table.keySet()}")
+}
+def javaVer = target.java as int
+def unobfuscated = mcVer.startsWith('26.')
+
+apply plugin: unobfuscated ? 'net.fabricmc.fabric-loom' : 'net.fabricmc.fabric-loom-remap'
+
+version = "${project.version}+mc${mcVer}"
+group = project.group
+base.archivesName = project.archives_base_name
+
+// each version gets its own build directory so switching versions never mixes outputs
+layout.buildDirectory = file("build/mc/${mcVer}")
+
+sourceSets {
+	main {
+		java.srcDirs = ['src/main/java', "src-compat/${target.family}/java"]
+	}
+	// compiled on every version to prove the README example works, never shipped
+	example {
+		compileClasspath += main.output + main.compileClasspath
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${mcVer}"
+	if (unobfuscated) {
+		implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+		implementation "net.fabricmc.fabric-api:fabric-api:${target.fabric_api}"
+	} else {
+		mappings loom.officialMojangMappings()
+		modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+		modImplementation "net.fabricmc.fabric-api:fabric-api:${target.fabric_api}"
+	}
+	testImplementation platform('org.junit:junit-bom:5.11.4')
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+processResources {
+	def props = [version: project.version, mc_dep: mcVer, java_dep: ">=${javaVer}"]
+	inputs.properties props
+	filesMatching('fabric.mod.json') {
+		expand props
+	}
+}
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(25)
+	}
+	withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = javaVer
+	it.options.encoding = 'UTF-8'
+}
+
+test {
+	useJUnitPlatform()
+}
+
+check.dependsOn exampleClasses
+
+jar {
+	from('LICENSE') {
+		rename { "${it}_${base.archivesName.get()}" }
+	}
+}
+
+publishing {
+	publications {
+		mavenJava(MavenPublication) {
+			artifactId = project.archives_base_name
+			from components.java
+		}
+	}
+}

@@ -1,0 +1,31 @@
+name: build
+on: [pull_request, push]
+
+jobs:
+  versions:
+    runs-on: ubuntu-24.04
+    outputs:
+      list: ${{ steps.v.outputs.list }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: v
+        run: echo "list=$(jq -c keys_unsorted versions.json)" >> "$GITHUB_OUTPUT"
+  build:
+    needs: versions
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        mc: ${{ fromJson(needs.versions.outputs.list) }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - run: chmod +x ./gradlew && ./gradlew build -Pmc=${{ matrix.mc }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: itzgfx-${{ matrix.mc }}
+          path: build/mc/*/libs/

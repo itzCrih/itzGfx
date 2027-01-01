@@ -1,0 +1,33 @@
+{
+	"schemaVersion": 1,
+	"id": "itzgfx",
+	"version": "${version}",
+	"name": "itzGfx",
+	"description": "One drawing, HUD and screen API for Fabric client mods, from Minecraft 1.19 to 26.3.",
+	"authors": [
+		"itzCrih"
+	],
+	"contact": {
+		"homepage": "https://itzcrih.it",
+		"sources": "https://github.com/itzCrih/itzGfx",
+		"issues": "https://github.com/itzCrih/itzGfx/issues"
+	},
+	"license": "MIT",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"it.itzcrih.itzgfx.platform.ClientEntry"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.14.21",
+		"minecraft": "${mc_dep}",
+		"java": "${java_dep}",
+		"fabric-api": "*"
+	},
+	"custom": {
+		"modmenu": {
+			"badges": ["library"]
+		}
+	}
+}
